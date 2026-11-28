@@ -6,7 +6,11 @@
 #   - paths listed in .lazurio/fork-owned-paths (the fork's own part, read
 #     by the reviewer in full), and
 #   - paths listed in .lazurio/upstream-picks, each of which must equal the
-#     same path in the named upstream commit (a cherry-picked upstream fix).
+#     same path (mode, type and object) in the named upstream commit, and that
+#     commit must be an ancestor of the upstream tag `picks_tag` recorded in
+#     .lazurio/upstream with its commit `picks_commit` (a cherry-picked fix).
+#     A commit served by SHA alone proves nothing: GitHub also serves commits
+#     of forks in the same repository network.
 # Both directions count: added, modified and deleted paths. A listed path that
 # no longer differs from upstream fails too, so the lists stay exact.
 #
@@ -36,6 +40,8 @@ commit="$(value commit)"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FAIL: tag missing or malformed in $upstream_file"; exit 1; }
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "FAIL: commit must be a full 40-character SHA in $upstream_file"; exit 1; }
 
+picks_tag="$(value picks_tag)"
+picks_commit="$(value picks_commit)"
 url="https://github.com/$repository.git"
 git fetch --quiet --no-tags --depth=1 "$url" "+refs/tags/$tag:refs/lazurio-provenance/tag"
 fetched="$(git rev-parse 'refs/lazurio-provenance/tag^{commit}')"
@@ -59,16 +65,26 @@ if meta upstream-picks >/dev/null; then
   done < <(meta upstream-picks)
 fi
 
-declare -A fetched_pick=()
+picks_ready=0
+prepare_picks() {
+  [ "$picks_ready" = 1 ] && return 0
+  [[ "$picks_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { bad "upstream-picks need picks_tag=<upstream tag> in $upstream_file"; return 1; }
+  [[ "$picks_commit" =~ ^[0-9a-f]{40}$ ]] || { bad "upstream-picks need picks_commit=<full SHA of picks_tag> in $upstream_file"; return 1; }
+  # Full history of the named upstream tag, without blobs: commits and trees only.
+  git fetch --quiet --no-tags --filter=blob:none "$url" "+refs/tags/$picks_tag:refs/lazurio-provenance/picks" \
+    || { bad "cannot fetch upstream tag $picks_tag"; return 1; }
+  local resolved
+  resolved="$(git rev-parse 'refs/lazurio-provenance/picks^{commit}')"
+  [ "$resolved" = "$picks_commit" ] || { bad "upstream tag $picks_tag is $resolved, the repository records $picks_commit"; return 1; }
+  picks_ready=1
+}
+entry() { git ls-tree "$1" -- "$2" | awk '{print $1, $2, $3}'; }
 pick_ok() {
-  local path="$1" sha="$2" want have
-  if [ -z "${fetched_pick[$sha]:-}" ]; then
-    git fetch --quiet --no-tags --depth=1 "$url" "$sha" || { bad "cannot fetch upstream commit $sha"; return 1; }
-    fetched_pick[$sha]=1
-  fi
-  want="$(git rev-parse --verify --quiet "$sha:$path" || echo deleted)"
-  have="$(git rev-parse --verify --quiet "$head_ref:$path" || echo deleted)"
-  [ "$want" = "$have" ]
+  local path="$1" sha="$2"
+  prepare_picks || return 1
+  git cat-file -e "$sha^{commit}" 2>/dev/null && git merge-base --is-ancestor "$sha" "$picks_commit" \
+    || { bad "upstream pick $sha for $path is not in the history of upstream $picks_tag"; return 1; }
+  [ "$(entry "$sha" "$path")" = "$(entry "$head_ref" "$path")" ]
 }
 
 owned_n=0; picks_n=0
