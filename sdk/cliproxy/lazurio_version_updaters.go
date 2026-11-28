@@ -33,8 +33,9 @@ func (s *Service) versionUpdaters() *versionUpdaterState {
 // syncVersionUpdaters starts the version updaters when cfg enables them and
 // they are not running, and stops them when cfg disables them. base is the
 // service run context; startup passes it, a reload passes nil and reuses it.
-// Stopping ends further requests only: the client versions fetched so far stay
-// cached and in use (the built-in fallbacks if nothing was fetched).
+// Stopping ends further requests only: a fetched xAI version stays in use until
+// the process restarts, a fetched Antigravity version until its six-hour cache
+// expires; with nothing fetched, the built-in fallbacks are used.
 func (s *Service) syncVersionUpdaters(base context.Context, cfg *config.Config) {
 	if s == nil {
 		return

@@ -31,7 +31,7 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	xaiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		xaiHits.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"version":"1.0.46"}`))
+		_, _ = w.Write([]byte(`{"version":"1.0.52"}`))
 	}))
 	defer xaiServer.Close()
 
@@ -88,13 +88,15 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	if s.versionUpdatersRunning() {
 		t.Fatal("reload to false: updaters still running")
 	}
-	// Chosen behaviour: stopping ends further calls only; the versions fetched
-	// so far stay in use until the process restarts.
+	// Stopping ends further calls only. The fetched xAI version stays until the
+	// process restarts; the fetched Antigravity version stays until its six-hour
+	// cache expires, then the built-in fallback applies. Both fetched values
+	// differ from the built-in fallbacks (2.35.2, 1.0.46).
 	if got := misc.AntigravityLatestVersion(); got != "2.35.0" {
 		t.Fatalf("after stop: AntigravityLatestVersion() = %q, want the fetched %q", got, "2.35.0")
 	}
-	if got := helps.GetXAIClientVersion(); got != "1.0.46" {
-		t.Fatalf("after stop: GetXAIClientVersion() = %q, want the fetched %q", got, "1.0.46")
+	if got := helps.GetXAIClientVersion(); got != "1.0.52" {
+		t.Fatalf("after stop: GetXAIClientVersion() = %q, want the fetched %q", got, "1.0.52")
 	}
 	time.Sleep(100 * time.Millisecond)
 	before := manifestHits.Load()

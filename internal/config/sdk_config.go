@@ -47,8 +47,9 @@ type SDKConfig struct {
 	// manifest and the npm registry) at startup and every few hours, whether or
 	// not a credential of that provider is configured. When false (default in
 	// the Lazurio fork) they make no requests and the built-in fallback versions
-	// are used. A config reload starts or stops them; versions fetched before a
-	// stop stay in use until the process restarts.
+	// are used. A config reload starts or stops them. After a stop, the fetched
+	// xAI version stays in use until the process restarts, and the fetched
+	// Antigravity version until its six-hour cache expires (then the fallback).
 	VersionUpdaters bool `yaml:"version-updaters" json:"version-updaters"`
 
 	// TLSHandshakeTimeoutSeconds bounds upstream TLS handshakes made by the
