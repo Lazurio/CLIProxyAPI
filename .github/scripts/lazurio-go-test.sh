@@ -16,6 +16,10 @@ first="$(mktemp)"; second="$(mktemp)"
 trap 'rm -f "$first" "$second"' EXIT
 
 failed_tests() { grep -E '^\s*--- FAIL: ' "$1" | sed -E 's/^\s*--- FAIL: ([^ ]+).*/\1/' | sort -u; }
+# `FAIL <package> <time>` and `FAIL <package> [build failed]` / `[setup failed]`.
+failed_packages() { sed -nE 's/^FAIL[[:space:]]+([^[:space:]]+)[[:space:]].*$/\1/p' "$1" | sort -u; }
+list() { local any=0; while IFS= read -r x; do [ -n "$x" ] && { echo "- \`$x\`"; any=1; }; done; [ "$any" = 1 ] || echo "- (none named in the output)"; }
+reason() { grep -E "^FAIL[[:space:]]+$1[[:space:]]" "$2" | grep -oE '\[(build|setup) failed\]' | head -n1; }
 
 echo "## go test" >> "$summary"
 go test ./... -count=1 2>&1 | tee "$first"
@@ -25,12 +29,12 @@ if [ "$rc" -eq 0 ]; then
   exit 0
 fi
 
-mapfile -t packages < <(sed -nE 's/^FAIL[[:space:]]+([^[:space:]]+)[[:space:]].*$/\1/p' "$first" | sort -u)
+mapfile -t packages < <(failed_packages "$first")
 {
   echo "First run failed in ${#packages[@]} package(s):"
-  for p in "${packages[@]}"; do echo "- \`$p\`"; done
+  for p in "${packages[@]}"; do echo "- \`$p\` $(reason "$p" "$first")"; done
   echo; echo "Failed tests in the first run:"
-  failed_tests "$first" | sed 's/^/- `/; s/$/`/'
+  failed_tests "$first" | list
 } >> "$summary"
 if [ "${#packages[@]}" -eq 0 ]; then
   echo "No failed package could be read from the first run (build error?). Not retrying." >> "$summary"
@@ -45,5 +49,11 @@ if [ "$rc2" -eq 0 ]; then
   echo "::warning title=go test retried::First run failed in ${packages[*]}; the retry with -p 1 passed. See the job summary."
   exit 0
 fi
-{ echo "**Second run (\`-p 1\`) failed too.** Failed tests:"; failed_tests "$second" | sed 's/^/- `/; s/$/`/'; } >> "$summary"
+mapfile -t still < <(failed_packages "$second")
+{
+  echo "**Second run (\`-p 1\`) failed too**, in ${#still[@]} package(s):"
+  for p in "${still[@]}"; do echo "- \`$p\` $(reason "$p" "$second")"; done
+  echo; echo "Failed tests in the second run:"
+  failed_tests "$second" | list
+} >> "$summary"
 exit "$rc2"
