@@ -25,3 +25,13 @@ jobs:
       # Fast tier passes through.
       - name: Codex ChatGPT sign-in gateway
         run: go test ./internal/api -run '^TestCodexChatGPTSignInGateway' -count=1
+      # The whole suite, so a reviewer without Go can rely on this job on the
+      # exact head (Lazurio/CLIProxyAPI#10). No secret or network opt-in is set:
+      # tests that need one skip themselves (CPA_TLS_FP_PROXY, CPA_LIVE_TEST,
+      # CLIPROXY_TEST_POSTGRES, captured signature corpora, live multicast).
+      - name: go vet
+        if: ${{ !cancelled() }}
+        run: go vet ./...
+      - name: go test
+        if: ${{ !cancelled() }}
+        run: go test ./... -count=1
