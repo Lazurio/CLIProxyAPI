@@ -35,3 +35,5 @@ sdk/cliproxy/service_antigravity_version_test.go
 sdk/cliproxy/lazurio_version_updaters_test.go
 internal/config/config_v8.go
 internal/config/lazurio_version_updaters_test.go
+sdk/cliproxy/service_config.go
+sdk/cliproxy/lazurio_version_updaters.go

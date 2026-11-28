@@ -15,8 +15,8 @@ import (
 )
 
 // Lazurio fork: the Antigravity and xAI client version updaters call
-// third-party endpoints regardless of configured credentials, so they start
-// only when version-updaters is enabled.
+// third-party endpoints regardless of configured credentials, so they run
+// only while version-updaters is true, at startup and after a config reload.
 func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	registry.SetLocalModelCatalogs(true)
 	defer registry.SetLocalModelCatalogs(false)
@@ -38,29 +38,70 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	defer misc.OverrideAntigravityHubManifestURLForTest(manifestServer.URL)()
 	defer helps.OverrideXAINPMRegistryURLForTest(xaiServer.URL)()
 	defer misc.SetAntigravityVersionCacheForTest("", time.Time{})()
+	trigger := make(chan struct{}, 1)
+	defer misc.SetAntigravityVersionTriggerForTest(trigger)()
 
-	run := func(enabled bool) {
+	cfgWith := func(enabled bool) *config.Config {
+		return &config.Config{SDKConfig: config.SDKConfig{ProxyURL: "direct", VersionUpdaters: enabled}}
+	}
+	waitHits := func(stage string) {
 		t.Helper()
-		s := &Service{cfg: &config.Config{SDKConfig: config.SDKConfig{ProxyURL: "direct", VersionUpdaters: enabled}}}
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		s.startModelCatalogUpdaters(ctx)
 		deadline := time.Now().Add(2 * time.Second)
-		for enabled && (manifestHits.Load() == 0 || xaiHits.Load() == 0) && time.Now().Before(deadline) {
+		for (manifestHits.Load() == 0 || xaiHits.Load() == 0) && time.Now().Before(deadline) {
 			time.Sleep(10 * time.Millisecond)
 		}
-		if !enabled {
-			time.Sleep(300 * time.Millisecond)
+		if manifestHits.Load() == 0 || xaiHits.Load() == 0 {
+			t.Fatalf("%s: antigravity %d, xai %d requests, want both > 0", stage, manifestHits.Load(), xaiHits.Load())
+		}
+	}
+	var s *Service
+	reload := func(enabled bool) {
+		t.Helper()
+		commit := s.commitConfigUpdate(cfgWith(enabled))
+		if commit.cfg == nil {
+			t.Fatal("config update rejected")
+		}
+		if !s.applyConfigRuntime(context.Background(), commit, false) {
+			t.Fatal("config runtime not applied")
 		}
 	}
 
-	run(false)
-	if got := manifestHits.Load() + xaiHits.Load(); got != 0 {
-		t.Fatalf("version updaters disabled by default: got %d requests (antigravity %d, xai %d), want 0", got, manifestHits.Load(), xaiHits.Load())
+	// Default: nothing is called.
+	s = &Service{cfg: cfgWith(false)}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s.startModelCatalogUpdaters(ctx)
+	time.Sleep(300 * time.Millisecond)
+	if got := manifestHits.Load() + xaiHits.Load(); got != 0 || s.versionUpdatersRunning() {
+		t.Fatalf("disabled at startup: %d requests, running=%v; want 0, false", got, s.versionUpdatersRunning())
 	}
 
-	run(true)
-	if manifestHits.Load() == 0 || xaiHits.Load() == 0 {
-		t.Fatalf("version-updaters: true: antigravity %d, xai %d requests, want both > 0", manifestHits.Load(), xaiHits.Load())
+	// Reload false -> true starts both updaters.
+	reload(true)
+	waitHits("reload to true")
+	if !s.versionUpdatersRunning() {
+		t.Fatal("reload to true: updaters not running")
 	}
+
+	// Reload true -> false stops them: a trigger no longer refreshes.
+	reload(false)
+	if s.versionUpdatersRunning() {
+		t.Fatal("reload to false: updaters still running")
+	}
+	time.Sleep(100 * time.Millisecond)
+	before := manifestHits.Load()
+	trigger <- struct{}{}
+	time.Sleep(300 * time.Millisecond)
+	if got := manifestHits.Load(); got != before {
+		t.Fatalf("reload to false: antigravity refreshed after stop (%d -> %d requests)", before, got)
+	}
+
+	// Enabled at startup also starts them.
+	manifestHits.Store(0)
+	xaiHits.Store(0)
+	started := &Service{cfg: cfgWith(true)}
+	startedCtx, startedCancel := context.WithCancel(context.Background())
+	defer startedCancel()
+	started.startModelCatalogUpdaters(startedCtx)
+	waitHits("enabled at startup")
 }
