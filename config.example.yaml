@@ -281,8 +281,9 @@ requests:
   # Lazurio fork: start the background Antigravity and xAI client version updaters.
   # They call third-party endpoints (an Antigravity Cloud Run manifest and the npm
   # registry) at startup and every few hours, whether or not a credential of that
-  # provider is configured. Default false: the built-in fallback versions are used.
-  # A config reload applies a change: true starts the updaters, false stops them.
+  # provider is configured. Default false: no such calls; the built-in fallback
+  # versions are used. A config reload applies a change: true starts the updaters,
+  # false stops further calls, and versions fetched before stay in use until restart.
   version-updaters: false
   # Connection pooling has no global switch: it is enabled per api-key credential with
   # `connection-pool` on an api-keys entry (group level, overridable per key). See the

@@ -46,8 +46,9 @@ type SDKConfig struct {
 	// updaters. They call third-party endpoints (an Antigravity Cloud Run
 	// manifest and the npm registry) at startup and every few hours, whether or
 	// not a credential of that provider is configured. When false (default in
-	// the Lazurio fork) the built-in fallback versions are used. A config reload
-	// starts or stops the updaters.
+	// the Lazurio fork) they make no requests and the built-in fallback versions
+	// are used. A config reload starts or stops them; versions fetched before a
+	// stop stay in use until the process restarts.
 	VersionUpdaters bool `yaml:"version-updaters" json:"version-updaters"`
 
 	// TLSHandshakeTimeoutSeconds bounds upstream TLS handshakes made by the

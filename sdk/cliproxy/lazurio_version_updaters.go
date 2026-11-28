@@ -33,6 +33,8 @@ func (s *Service) versionUpdaters() *versionUpdaterState {
 // syncVersionUpdaters starts the version updaters when cfg enables them and
 // they are not running, and stops them when cfg disables them. base is the
 // service run context; startup passes it, a reload passes nil and reuses it.
+// Stopping ends further requests only: the client versions fetched so far stay
+// cached and in use (the built-in fallbacks if nothing was fetched).
 func (s *Service) syncVersionUpdaters(base context.Context, cfg *config.Config) {
 	if s == nil {
 		return
@@ -40,14 +42,17 @@ func (s *Service) syncVersionUpdaters(base context.Context, cfg *config.Config) 
 	state := s.versionUpdaters()
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if base != nil {
-		state.base = base
-	}
 	want := cfg != nil && cfg.VersionUpdaters
-	if state.running && (!want || (state.base != nil && state.base.Err() != nil)) {
+	// A new service lifetime (startup after an earlier run) replaces the base;
+	// whatever ran under the previous one is stopped first, so it restarts below.
+	// A running pair whose lifetime has ended is stopped, too.
+	if state.running && ((base != nil && base != state.base) || !want || state.base == nil || state.base.Err() != nil) {
 		state.cancel()
 		state.cancel = nil
 		state.running = false
+	}
+	if base != nil {
+		state.base = base
 	}
 	if !want || state.running || state.base == nil || state.base.Err() != nil {
 		return

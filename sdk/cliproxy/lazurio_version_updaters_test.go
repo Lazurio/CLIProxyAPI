@@ -88,6 +88,14 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	if s.versionUpdatersRunning() {
 		t.Fatal("reload to false: updaters still running")
 	}
+	// Chosen behaviour: stopping ends further calls only; the versions fetched
+	// so far stay in use until the process restarts.
+	if got := misc.AntigravityLatestVersion(); got != "2.35.0" {
+		t.Fatalf("after stop: AntigravityLatestVersion() = %q, want the fetched %q", got, "2.35.0")
+	}
+	if got := helps.GetXAIClientVersion(); got != "1.0.46" {
+		t.Fatalf("after stop: GetXAIClientVersion() = %q, want the fetched %q", got, "1.0.46")
+	}
 	time.Sleep(100 * time.Millisecond)
 	before := manifestHits.Load()
 	trigger <- struct{}{}
@@ -100,8 +108,21 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	manifestHits.Store(0)
 	xaiHits.Store(0)
 	started := &Service{cfg: cfgWith(true)}
-	startedCtx, startedCancel := context.WithCancel(context.Background())
-	defer startedCancel()
-	started.startModelCatalogUpdaters(startedCtx)
+	firstCtx, firstCancel := context.WithCancel(context.Background())
+	started.startModelCatalogUpdaters(firstCtx)
 	waitHits("enabled at startup")
+
+	// The same Service started again after its first lifetime ended restarts
+	// the updaters under the new lifetime.
+	firstCancel()
+	time.Sleep(100 * time.Millisecond)
+	manifestHits.Store(0)
+	xaiHits.Store(0)
+	secondCtx, secondCancel := context.WithCancel(context.Background())
+	defer secondCancel()
+	started.startModelCatalogUpdaters(secondCtx)
+	waitHits("second lifetime of the same service")
+	if !started.versionUpdatersRunning() {
+		t.Fatal("second lifetime: updaters not running")
+	}
 }
