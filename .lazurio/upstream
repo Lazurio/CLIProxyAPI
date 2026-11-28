@@ -1,8 +1,8 @@
 # The released upstream version this tree is built on. Checked by
 # .github/scripts/lazurio-provenance.sh on every pull request.
 repository=router-for-me/CLIProxyAPI
-tag=v8.0.63
-commit=6db7d4b839d86c5b24e17bbe73bcd4db18ef1b1a
+tag=v8.0.70
+commit=905e70c48b47b7a1cb4a27dd3abc901e2cdd1e4a
 # Needed only when .lazurio/upstream-picks lists a path: the upstream tag whose
 # history must contain every picked commit, and that tag's full commit SHA.
 # picks_tag=
