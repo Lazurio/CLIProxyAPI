@@ -1,2 +1,9 @@
 # Upstream fixes taken ahead of the recorded tag: <path> <full upstream commit SHA>.
 # Each path must equal that path in that upstream commit, byte for byte.
+internal/translator/interactions/claude/interactions_claude_response.go c5d48cb27c9d7dabba4023481946d5781f76757b
+internal/runtime/executor/antigravity_executor_credits.go 41830213838f1f60e6b63aacfd3c381598abb735
+internal/runtime/executor/antigravity_executor_credits_test.go 41830213838f1f60e6b63aacfd3c381598abb735
+sdk/cliproxy/auth/antigravity_credits.go 41830213838f1f60e6b63aacfd3c381598abb735
+sdk/cliproxy/auth/antigravity_credits_test.go 41830213838f1f60e6b63aacfd3c381598abb735
+internal/runtime/executor/aistudio_eof_guard_test.go 568c717a96f81cf520847243b839f9979a99315d
+internal/runtime/executor/aistudio_executor.go 568c717a96f81cf520847243b839f9979a99315d
