@@ -32,6 +32,8 @@ jobs:
       - name: go vet
         if: ${{ !cancelled() }}
         run: go vet ./...
+      # A package that fails is retried once with -p 1; both runs go to the
+      # job summary and a test red twice keeps the job red (Machines#1610).
       - name: go test
         if: ${{ !cancelled() }}
-        run: go test ./... -count=1
+        run: .github/scripts/lazurio-go-test.sh
