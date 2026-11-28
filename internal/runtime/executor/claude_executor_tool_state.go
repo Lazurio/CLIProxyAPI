@@ -1,15 +1,11 @@
 package executor
 
 import (
-	"crypto/sha256"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
 
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
@@ -190,60 +186,6 @@ func (e *ClaudeExecutor) rememberClaudeOAuthToolAliases(payload []byte, aliases 
 		fingerprint = &value
 	}
 	e.claudeOAuthToolAliasStore().save(keys, aliases, fingerprint)
-}
-
-// Run after final header construction. Do not change the business payload: a
-// delta cannot be turned into a new thread without the client's full history.
-// A missing state, account switch or new caller beta requirement instead uses
-// the existing request-scoped 404 replay signal understood by Claude Code.
-func (e *ClaudeExecutor) prepareClaudeThreadFingerprint(r *http.Request, payload []byte, auth *cliproxyauth.Auth, apiKey string, incoming http.Header) (claudeThreadFingerprint, error) {
-	fingerprint := claudeThreadFingerprint{
-		anthropicBeta: r.Header.Get("Anthropic-Beta"),
-		callerBetas:   strings.TrimSpace(strings.Join(helps.HeaderValuesCaseInsensitive(incoming, "Anthropic-Beta"), ",")),
-		upstream:      r.URL.String(),
-	}
-	if e.cfg != nil {
-		hd := e.cfg.ClaudeHeaderDefaults
-		fingerprint.operatorBetas = fmt.Sprintf("%q|%q", hd.AnthropicBetaStrip, hd.AnthropicBetaAppend)
-	}
-	if auth != nil {
-		fingerprint.credential = strings.TrimSpace(auth.ID)
-		if fingerprint.credential == "" {
-			fingerprint.credential = strings.TrimSpace(auth.FileName)
-		}
-	}
-	if fingerprint.credential == "" {
-		// Anonymous embedders have no stable auth-record ID. Keep secrets out of
-		// the cache and require a replay when their credential changes.
-		fingerprint.credential = fmt.Sprintf("key:%x", sha256.Sum256([]byte(apiKey)))
-	}
-	if ojson.GetBytesNoCopy(payload, "thread.type").String() != "continue" {
-		return fingerprint, nil
-	}
-	state, ok := e.claudeOAuthToolAliasStore().load(claudeOAuthToolAliasKeys(payload, ""))
-	if !ok || state.fingerprint == nil ||
-		state.fingerprint.credential != fingerprint.credential ||
-		state.fingerprint.upstream != fingerprint.upstream ||
-		state.fingerprint.operatorBetas != fingerprint.operatorBetas {
-		return fingerprint, newClaudeThreadNotFoundError()
-	}
-	// SDK requests can omit optional betas or explicitly name a beta CPA had
-	// already derived from the create payload. Neither changes the existing
-	// thread's capabilities. Only a genuinely new requirement needs a replay.
-	knownBetas := claudeRequestedBetas(state.fingerprint.callerBetas+","+state.fingerprint.anthropicBeta, nil)
-	for beta := range claudeRequestedBetas(fingerprint.callerBetas, nil) {
-		if !knownBetas[beta] {
-			return fingerprint, newClaudeThreadNotFoundError()
-		}
-	}
-	fingerprint.callerBetas = state.fingerprint.callerBetas
-	fingerprint.anthropicBeta = state.fingerprint.anthropicBeta
-	if fingerprint.anthropicBeta == "" {
-		r.Header.Del("Anthropic-Beta")
-	} else {
-		r.Header.Set("Anthropic-Beta", fingerprint.anthropicBeta)
-	}
-	return fingerprint, nil
 }
 
 const claudeThreadNotFoundErrorMessage = "No thread state was found for the requested previous_message_id. Replay the full conversation with thread create to start a new Thread."
