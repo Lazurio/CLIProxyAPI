@@ -14,13 +14,14 @@
 .lazurio/upstream-picks
 config.example.yaml
 docs/lazurio-container.md
+go.mod
+go.sum
 internal/api/server_codex_chatgpt_gateway_test.go
 internal/api/server_routes.go
 internal/client/codex/models/models.go
 internal/config/client_optimize_test.go
 internal/config/sdk_config.go
 internal/pluginhost/host_test.go
-internal/pluginhost/rpc_client_error_test.go
 internal/runtime/executor/claude_executor.go
 internal/runtime/executor/claude_executor_execute.go
 internal/runtime/executor/claude_executor_stream.go
