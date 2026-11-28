@@ -464,6 +464,11 @@ func (s *Service) startModelCatalogUpdaters(ctx context.Context) {
 		registry.StartModelCatalogUpdaters(ctx, cfg.Models, cfg.Home.Enabled)
 		proxyURL = cfg.ProxyURL
 	}
+	// Lazurio fork: the client version updaters call third-party endpoints
+	// regardless of credentials, so they run only when enabled.
+	if cfg == nil || !cfg.VersionUpdaters {
+		return
+	}
 	executor.StartXAIVersionUpdater(ctx, proxyURL)
 	sdkAuth.StartAntigravityVersionUpdaterWithProxyProvider(ctx, s.antigravityVersionProxyURL)
 }

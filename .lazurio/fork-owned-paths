@@ -30,3 +30,8 @@ sdk/api/handlers/openai/codex_client_models.go
 sdk/api/handlers/openai/codex_client_models_visible_providers_test.go
 sdk/cliproxy/service_claude_executor_binding_test.go
 sdk/cliproxy/service_executionregistry_test.go
+sdk/cliproxy/service_lifecycle.go
+sdk/cliproxy/service_antigravity_version_test.go
+sdk/cliproxy/lazurio_version_updaters_test.go
+internal/config/config_v8.go
+internal/config/lazurio_version_updaters_test.go
