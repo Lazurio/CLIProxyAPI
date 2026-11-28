@@ -82,6 +82,15 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	if !s.versionUpdatersRunning() {
 		t.Fatal("reload to true: updaters not running")
 	}
+	// A hit only means the request arrived; wait until both responses are read
+	// and cached before stopping, or the stop could cancel the refresh.
+	deadline := time.Now().Add(2 * time.Second)
+	for (misc.AntigravityLatestVersion() != "2.35.0" || helps.GetXAIClientVersion() != "1.0.52") && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if a, x := misc.AntigravityLatestVersion(), helps.GetXAIClientVersion(); a != "2.35.0" || x != "1.0.52" {
+		t.Fatalf("reload to true: cached versions antigravity %q, xai %q; want the fetched 2.35.0 and 1.0.52", a, x)
+	}
 
 	// Reload true -> false stops them: a trigger no longer refreshes.
 	reload(false)
