@@ -96,7 +96,8 @@ func TestServiceStartModelCatalogUpdatersStartsAntigravityVersionUpdaterWithProx
 	s := &Service{
 		cfg: &config.Config{
 			SDKConfig: config.SDKConfig{
-				ProxyURL: "direct",
+				ProxyURL:        "direct",
+				VersionUpdaters: true,
 			},
 		},
 	}
@@ -117,7 +118,8 @@ func TestServiceStartModelCatalogUpdatersStartsAntigravityVersionUpdaterWithProx
 	// Hot-reload ProxyURL from "direct" to proxyServer without restarting the service.
 	if commit := s.commitConfigUpdate(&config.Config{
 		SDKConfig: config.SDKConfig{
-			ProxyURL: proxyServer.URL,
+			ProxyURL:        proxyServer.URL,
+			VersionUpdaters: true,
 		},
 	}); commit.cfg == nil {
 		t.Fatal("config update rejected")

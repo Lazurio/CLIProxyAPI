@@ -278,6 +278,15 @@ requests:
   # Proxy URL. Supports socks5/http/https protocols. Example: socks5://user:pass@192.168.1.1:1080/
   # Per-entry proxy-url also supports "direct" or "none" to bypass both the global proxy-url and environment proxies explicitly.
   proxy-url: ""
+  # Lazurio fork: start the background Antigravity and xAI client version updaters.
+  # They call third-party endpoints (an Antigravity Cloud Run manifest and the npm
+  # registry) at startup and every few hours, whether or not a credential of that
+  # provider is configured. Default false: no such calls; the built-in fallback
+  # versions are used. A config reload applies a change: true starts the updaters,
+  # false stops further calls. After a stop, the fetched xAI version stays in use
+  # until the process restarts; the fetched Antigravity version stays until its
+  # six-hour cache expires, then the built-in fallback is used.
+  version-updaters: false
   # Connection pooling has no global switch: it is enabled per api-key credential with
   # `connection-pool` on an api-keys entry (group level, overridable per key). See the
   # api-keys section below. OAuth credentials are never pooled by this setting;

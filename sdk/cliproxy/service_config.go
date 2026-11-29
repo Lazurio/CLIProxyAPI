@@ -218,6 +218,8 @@ func (s *Service) applyConfigRuntime(ctx context.Context, commit configCommit, s
 		return false
 	}
 	s.applyDiscoveryConfigContext(ctx, cfg)
+	// Lazurio fork: start or stop the client version updaters on reload.
+	s.syncVersionUpdaters(nil, cfg)
 	if s.kvStoreManaged.Load() {
 		s.applyKVStoreConfig(cfg)
 	}
