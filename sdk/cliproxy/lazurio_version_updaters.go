@@ -60,7 +60,7 @@ func (s *Service) syncVersionUpdaters(base context.Context, cfg *config.Config) 
 	}
 	ctx, cancel := context.WithCancel(state.base)
 	executor.StartXAIVersionUpdater(ctx, cfg.ProxyURL)
-	sdkAuth.StartAntigravityVersionUpdaterWithProxyProvider(ctx, s.antigravityVersionProxyURL)
+	sdkAuth.StartAntigravityVersionUpdaterWithProxyProvider(ctx, "")
 	state.cancel = cancel
 	state.running = true
 }
