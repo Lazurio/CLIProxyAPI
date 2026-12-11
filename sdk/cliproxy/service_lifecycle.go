@@ -11,6 +11,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	sdkaccess "github.com/router-for-me/CLIProxyAPI/v8/sdk/access"
 	sdkAuth "github.com/router-for-me/CLIProxyAPI/v8/sdk/auth"
@@ -424,6 +425,7 @@ func (s *Service) Shutdown(ctx context.Context) error {
 			}
 		}
 
+		s.shutdownAntigravitySnapshotTracking()
 		helps.RetireProxyPoolPublisher(s.proxyPoolPublisher)
 		usage.StopDefault()
 	})
@@ -458,15 +460,16 @@ func (s *Service) startModelCatalogUpdaters(ctx context.Context) {
 	s.cfgMu.RLock()
 	cfg := s.cfg
 	s.cfgMu.RUnlock()
+	proxyURL := ""
 	if cfg != nil {
-		registry.StartModelCatalogUpdaters(ctx, cfg.Models, cfg.Home.Enabled)
+		registry.StartModelCatalogUpdatersWithProxyProvider(ctx, cfg.Models, cfg.Home.Enabled, s.currentProxyURL)
+		proxyURL = cfg.ProxyURL
 	}
-	// Lazurio fork: the client version updaters call third-party endpoints
-	// regardless of credentials; they run only while enabled (also on reload).
-	s.syncVersionUpdaters(ctx, cfg)
+	executor.StartXAIVersionUpdater(ctx, proxyURL)
+	sdkAuth.StartAntigravityVersionUpdaterWithProxyProvider(ctx, s.currentProxyURL)
 }
 
-func (s *Service) antigravityVersionProxyURL() string {
+func (s *Service) currentProxyURL() string {
 	cfg := s.currentConfig()
 	if cfg == nil {
 		return ""
