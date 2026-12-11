@@ -79,6 +79,40 @@ func BuildResponseForClientWithToolCapabilities(availableModels []map[string]any
 	return BuildResponseForClientWithSearchToolRoutes(availableModels, providersForModel, nil, webSearchCapabilityForModel, applyPatchCapabilityForModel, toolSearchCapabilityForModel, optimizeMultiAgentV2, clientVersion)
 }
 
+// HideModelsOutsideProviders marks models served only by providers outside the
+// configured visible set as hidden while preserving explicit model access.
+func HideModelsOutsideProviders(payload map[string]any, providersForModel ProvidersForModelFunc, visibleProviders []string) {
+	if payload == nil || providersForModel == nil {
+		return
+	}
+	visible := make(map[string]struct{}, len(visibleProviders))
+	for _, provider := range visibleProviders {
+		if provider = strings.ToLower(strings.TrimSpace(provider)); provider != "" {
+			visible[provider] = struct{}{}
+		}
+	}
+	if len(visible) == 0 {
+		return
+	}
+	models, _ := payload["models"].([]map[string]any)
+	for _, entry := range models {
+		slug := strings.TrimSpace(stringModelValue(entry, "slug"))
+		if slug == "" {
+			continue
+		}
+		shown := false
+		for _, provider := range providersForModel(slug) {
+			if _, ok := visible[strings.ToLower(strings.TrimSpace(provider))]; ok {
+				shown = true
+				break
+			}
+		}
+		if !shown {
+			entry["visibility"] = "hide"
+		}
+	}
+}
+
 // BuildResponseForClientWithSearchToolRoutes lets Home supply routing evidence
 // for supports_search_tool without the other provider-dependent metadata.
 // A nil searchToolProvidersForModel uses providersForModel. A nil
