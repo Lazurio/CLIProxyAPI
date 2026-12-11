@@ -22,6 +22,7 @@ internal/client/codex/models/models.go
 internal/config/client_optimize_test.go
 internal/config/sdk_config.go
 internal/pluginhost/host_test.go
+internal/runtime/executor/antigravity_failover_e2e_test.go
 internal/runtime/executor/claude_executor.go
 internal/runtime/executor/claude_executor_execute.go
 internal/runtime/executor/claude_executor_stream.go
@@ -29,7 +30,6 @@ internal/runtime/executor/claude_executor_tool_state.go
 sdk/api/handlers/openai/codex_client_models.go
 sdk/api/handlers/openai/codex_client_models_visible_providers_test.go
 sdk/cliproxy/service_claude_executor_binding_test.go
-sdk/cliproxy/service_executionregistry_test.go
 sdk/cliproxy/service_lifecycle.go
 sdk/cliproxy/service_antigravity_version_test.go
 sdk/cliproxy/lazurio_version_updaters_test.go

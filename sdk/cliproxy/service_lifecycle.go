@@ -424,6 +424,7 @@ func (s *Service) Shutdown(ctx context.Context) error {
 			}
 		}
 
+		s.shutdownAntigravitySnapshotTracking()
 		helps.RetireProxyPoolPublisher(s.proxyPoolPublisher)
 		usage.StopDefault()
 	})
@@ -459,14 +460,14 @@ func (s *Service) startModelCatalogUpdaters(ctx context.Context) {
 	cfg := s.cfg
 	s.cfgMu.RUnlock()
 	if cfg != nil {
-		registry.StartModelCatalogUpdaters(ctx, cfg.Models, cfg.Home.Enabled)
+		registry.StartModelCatalogUpdatersWithProxyProvider(ctx, cfg.Models, cfg.Home.Enabled, s.currentProxyURL)
 	}
 	// Lazurio fork: the client version updaters call third-party endpoints
 	// regardless of credentials; they run only while enabled (also on reload).
 	s.syncVersionUpdaters(ctx, cfg)
 }
 
-func (s *Service) antigravityVersionProxyURL() string {
+func (s *Service) currentProxyURL() string {
 	cfg := s.currentConfig()
 	if cfg == nil {
 		return ""
