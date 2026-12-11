@@ -25,7 +25,7 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	manifestServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		manifestHits.Add(1)
 		w.Header().Set("Content-Type", "application/yaml")
-		_, _ = w.Write([]byte("version: 2.35.0\npath: Antigravity-arm64-mac.zip\n"))
+		_, _ = w.Write([]byte("version: 2.99.0\npath: Antigravity-arm64-mac.zip\n"))
 	}))
 	defer manifestServer.Close()
 	xaiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,11 +85,11 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	// A hit only means the request arrived; wait until both responses are read
 	// and cached before stopping, or the stop could cancel the refresh.
 	deadline := time.Now().Add(2 * time.Second)
-	for (misc.AntigravityLatestVersion() != "2.35.0" || helps.GetXAIClientVersion() != "1.0.52") && time.Now().Before(deadline) {
+	for (misc.AntigravityLatestVersion() != "2.99.0" || helps.GetXAIClientVersion() != "1.0.52") && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if a, x := misc.AntigravityLatestVersion(), helps.GetXAIClientVersion(); a != "2.35.0" || x != "1.0.52" {
-		t.Fatalf("reload to true: cached versions antigravity %q, xai %q; want the fetched 2.35.0 and 1.0.52", a, x)
+	if a, x := misc.AntigravityLatestVersion(), helps.GetXAIClientVersion(); a != "2.99.0" || x != "1.0.52" {
+		t.Fatalf("reload to true: cached versions antigravity %q, xai %q; want the fetched 2.99.0 and 1.0.52", a, x)
 	}
 
 	// Reload true -> false stops them: a trigger no longer refreshes.
@@ -100,9 +100,9 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	// Stopping ends further calls only. The fetched xAI version stays until the
 	// process restarts; the fetched Antigravity version stays until its six-hour
 	// cache expires, then the built-in fallback applies. Both fetched values
-	// differ from the built-in fallbacks (2.35.2, 1.0.46).
-	if got := misc.AntigravityLatestVersion(); got != "2.35.0" {
-		t.Fatalf("after stop: AntigravityLatestVersion() = %q, want the fetched %q", got, "2.35.0")
+	// differ from the built-in fallbacks (2.39.0, 1.0.46).
+	if got := misc.AntigravityLatestVersion(); got != "2.99.0" {
+		t.Fatalf("after stop: AntigravityLatestVersion() = %q, want the fetched %q", got, "2.99.0")
 	}
 	if got := helps.GetXAIClientVersion(); got != "1.0.52" {
 		t.Fatalf("after stop: GetXAIClientVersion() = %q, want the fetched %q", got, "1.0.52")
