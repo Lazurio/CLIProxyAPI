@@ -1,0 +1,39 @@
+name: lazurio-contract-tests
+
+# Proxy behaviour that Lazurio's deployments rely on, pinned by tests that run
+# on every pull request, upstream syncs included. Upstream's own pull request
+# workflow only builds. A separate file keeps upstream syncs free of conflicts.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Codex signed in with ChatGPT behind this proxy as its gateway
+      # (Lazurio/LazurioPlatform#735): no personal credential upstream, the
+      # Fast tier passes through.
+      - name: Codex ChatGPT sign-in gateway
+        run: go test ./internal/api -run '^TestCodexChatGPTSignInGateway' -count=1
+      # The whole suite, so a reviewer without Go can rely on this job on the
+      # exact head (Lazurio/CLIProxyAPI#10). No secret or network opt-in is set:
+      # tests that need one skip themselves (CPA_TLS_FP_PROXY, CPA_LIVE_TEST,
+      # CLIPROXY_TEST_POSTGRES, captured signature corpora, live multicast).
+      - name: go vet
+        if: ${{ !cancelled() }}
+        run: go vet ./...
+      # A package that fails is retried once with -p 1; both runs go to the
+      # job summary and a test red twice keeps the job red (Machines#1610).
+      - name: go test
+        if: ${{ !cancelled() }}
+        run: .github/scripts/lazurio-go-test.sh

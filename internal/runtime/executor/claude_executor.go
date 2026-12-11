@@ -35,7 +35,6 @@ type ClaudeExecutor struct {
 	requestLogProvider      string
 	upstreamModelNormalizer func(string) string
 	oauthProfileFetcher     claudeOAuthProfileFetcher
-	oauthTokenRefresher     claudeOAuthTokenRefresher
 	// oauthToolAliases is shared by every ForAPIKey copy of this executor;
 	// constructors allocate it so copies made per request reuse one store.
 	oauthToolAliases *claudeOAuthToolAliasStore
@@ -124,7 +123,7 @@ func sanitizeClaudeMessagesForClaudeUpstreamDoc(doc *ojson.Doc, targetModel stri
 	if doc == nil {
 		return report, false
 	}
-	messages, hasDuplicateMessages := sigcompat.ExtractObjectFieldCheckingDuplicate(doc.Get("@this"), "messages")
+	messages := doc.Get("messages")
 	if !messages.IsArray() {
 		return report, false
 	}
@@ -133,18 +132,18 @@ func sanitizeClaudeMessagesForClaudeUpstreamDoc(doc *ojson.Doc, targetModel stri
 	var droppedMessages []int
 
 	for i, message := range messageResults {
-		content, hasDuplicateContent := sigcompat.ExtractObjectFieldCheckingDuplicate(message, "content")
+		content := message.Get("content")
 		if !content.IsArray() {
 			continue
 		}
-		hasDuplicateAncestors := hasDuplicateMessages || hasDuplicateContent
 		contentResults := content.Array()
 		var droppedParts []int
 
 		for j, part := range contentResults {
+			partPath := fmt.Sprintf("messages.%d.content.%d", i, j)
 			partType := part.Get("type").String()
 			if partType == "tool_use" {
-				if sigcompat.StripClaudeToolUseProvenanceFieldsDoc(doc, part, i, j, hasDuplicateAncestors) {
+				if stripClaudeToolUseProvenanceFieldsDoc(doc, partPath) {
 					modified = true
 					report.DroppedSignatures++
 				}
@@ -156,7 +155,6 @@ func sanitizeClaudeMessagesForClaudeUpstreamDoc(doc *ojson.Doc, targetModel stri
 			rawSignature := part.Get("signature").String()
 			if sigcompat.IsCodexCommentarySignatureMarker(rawSignature) {
 				if text := part.Get("thinking").String(); text != "" {
-					partPath := fmt.Sprintf("messages.%d.content.%d", i, j)
 					_ = doc.Set(partPath+".type", "text")
 					_ = doc.Delete(partPath + ".thinking")
 					_ = doc.Delete(partPath + ".signature")
@@ -182,18 +180,15 @@ func sanitizeClaudeMessagesForClaudeUpstreamDoc(doc *ojson.Doc, targetModel stri
 			case sigcompat.SignatureActionPreserve:
 				report.Preserved++
 				if decision.NormalizedSignature != "" && decision.NormalizedSignature != rawSignature {
-					partPath := fmt.Sprintf("messages.%d.content.%d", i, j)
 					_ = doc.Set(partPath+".signature", decision.NormalizedSignature)
 					modified = true
 				}
 			case sigcompat.SignatureActionReplaceWithGeminiBypass:
 				report.ReplacedSignatures++
-				partPath := fmt.Sprintf("messages.%d.content.%d", i, j)
 				_ = doc.Set(partPath+".signature", decision.ReplacementSignature)
 				modified = true
 			case sigcompat.SignatureActionDropSignature:
 				report.DroppedSignatures++
-				partPath := fmt.Sprintf("messages.%d.content.%d", i, j)
 				_ = doc.Delete(partPath + ".signature")
 				modified = true
 			default:
@@ -218,6 +213,28 @@ func sanitizeClaudeMessagesForClaudeUpstreamDoc(doc *ojson.Doc, targetModel stri
 		_ = doc.Delete(fmt.Sprintf("messages.%d", droppedMessages[k]))
 	}
 	return report, modified
+}
+
+func stripClaudeToolUseProvenanceFieldsDoc(doc *ojson.Doc, partPath string) bool {
+	changed := false
+	for _, relPath := range []string{"signature", "thoughtSignature", "thought_signature", "extra_content.google.thought_signature", "model"} {
+		sigPath := partPath + "." + relPath
+		if !doc.Get(sigPath).Exists() {
+			continue
+		}
+		if doc.Delete(sigPath) == nil {
+			changed = true
+		}
+	}
+	for _, objPath := range []string{partPath + ".extra_content.google", partPath + ".extra_content"} {
+		res := doc.Get(objPath)
+		if res.Exists() && res.IsObject() && len(res.Map()) == 0 {
+			if doc.Delete(objPath) == nil {
+				changed = true
+			}
+		}
+	}
+	return changed
 }
 
 // sanitizeClaudeWebSearchDomains removes empty allowed_domains/blocked_domains
@@ -534,6 +551,12 @@ func (e ClaudeExecutor) WithConfig(cfg *config.Config) *ClaudeExecutor {
 }
 
 func (e *ClaudeExecutor) Identifier() string { return "claude" }
+
+// UsesConfig reports whether the executor was created for cfg. Auth updates
+// must retain this executor's thread state while requests use the current auth.
+func (e *ClaudeExecutor) UsesConfig(cfg *config.Config) bool {
+	return e != nil && e.cfg == cfg
+}
 
 func (e *ClaudeExecutor) claudeWebSearchResultCacheScope(ctx context.Context, auth *cliproxyauth.Auth, from sdktranslator.Format, req cliproxyexecutor.Request, opts cliproxyexecutor.Options, originalPayload []byte) (string, time.Duration, int) {
 	if e == nil || e.cfg == nil || !e.cfg.Client.Codex.WebSearchResultCache.Enabled {

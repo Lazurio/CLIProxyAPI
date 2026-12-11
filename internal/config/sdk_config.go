@@ -42,6 +42,16 @@ type SDKConfig struct {
 	// ProxyURL is the URL of an optional proxy server to use for outbound requests.
 	ProxyURL string `yaml:"proxy-url" json:"proxy-url"`
 
+	// VersionUpdaters starts the background Antigravity and xAI client version
+	// updaters. They call third-party endpoints (an Antigravity Cloud Run
+	// manifest and the npm registry) at startup and every few hours, whether or
+	// not a credential of that provider is configured. When false (default in
+	// the Lazurio fork) they make no requests and the built-in fallback versions
+	// are used. A config reload starts or stops them. After a stop, the fetched
+	// xAI version stays in use until the process restarts, and the fetched
+	// Antigravity version until its six-hour cache expires (then the fallback).
+	VersionUpdaters bool `yaml:"version-updaters" json:"version-updaters"`
+
 	// TLSHandshakeTimeoutSeconds bounds upstream TLS handshakes made by the
 	// shared uTLS client, in seconds. It applies to both the Claude Code
 	// Anthropic transport and the Chrome ChatGPT/Codex transport; the
@@ -151,6 +161,12 @@ type CodexClientConfig struct {
 	// WebSearchResultCache configures caching of upstream web search results for
 	// Codex Responses clients that drop search results from replayed history.
 	WebSearchResultCache CodexWebSearchResultCacheConfig `yaml:"web-search-result-cache" json:"web-search-result-cache"`
+
+	// VisibleProviders limits the Codex client model picker to models routed by
+	// one of these providers (e.g. ["codex"]). Other models stay in the catalog
+	// with visibility "hide", so a client that names one explicitly still runs
+	// it. Empty (default) shows every available model.
+	VisibleProviders []string `yaml:"visible-providers,omitempty" json:"visible-providers,omitempty"`
 }
 
 const (

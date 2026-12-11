@@ -18,34 +18,51 @@ var claudeOAuthToolAliasStoreInitMu sync.Mutex
 
 type claudeOAuthToolAliasStore struct {
 	mu      sync.Mutex
-	entries map[string]map[string]string
+	entries map[string]claudeOAuthThreadState
 	order   []string
 }
 
-func (s *claudeOAuthToolAliasStore) load(keys []string) (map[string]string, bool) {
+// Thread betas are immutable upstream, even when a continuation omits the
+// tools/thinking/cache fields from which CPA originally derived those betas.
+// Keep their wire value alongside the existing bounded, per-message alias state.
+type claudeThreadFingerprint struct {
+	anthropicBeta string
+	callerBetas   string
+	operatorBetas string
+	credential    string
+	upstream      string
+}
+
+type claudeOAuthThreadState struct {
+	aliases     map[string]string
+	fingerprint *claudeThreadFingerprint
+}
+
+func (s *claudeOAuthToolAliasStore) load(keys []string) (claudeOAuthThreadState, bool) {
 	if s == nil {
-		return nil, false
+		return claudeOAuthThreadState{}, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, key := range keys {
-		aliases, ok := s.entries[key]
+		state, ok := s.entries[key]
 		if !ok {
 			continue
 		}
-		return cloneClaudeOAuthToolAliasMap(aliases), true
+		state.aliases = cloneClaudeOAuthToolAliasMap(state.aliases)
+		return state, true
 	}
-	return nil, false
+	return claudeOAuthThreadState{}, false
 }
 
-func (s *claudeOAuthToolAliasStore) save(keys []string, aliases map[string]string) {
+func (s *claudeOAuthToolAliasStore) save(keys []string, aliases map[string]string, fingerprint *claudeThreadFingerprint) {
 	if s == nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.entries == nil {
-		s.entries = make(map[string]map[string]string)
+		s.entries = make(map[string]claudeOAuthThreadState)
 	}
 	for _, key := range keys {
 		if key == "" {
@@ -54,7 +71,7 @@ func (s *claudeOAuthToolAliasStore) save(keys []string, aliases map[string]strin
 		if _, exists := s.entries[key]; !exists {
 			s.order = append(s.order, key)
 		}
-		s.entries[key] = cloneClaudeOAuthToolAliasMap(aliases)
+		s.entries[key] = claudeOAuthThreadState{aliases: cloneClaudeOAuthToolAliasMap(aliases), fingerprint: fingerprint}
 	}
 	for len(s.order) > claudeOAuthToolAliasStateLimit {
 		oldest := s.order[0]
@@ -133,11 +150,11 @@ func claudeThreadContinuationNeedsAliasStateDoc(doc *ojson.Doc) bool {
 
 func (e *ClaudeExecutor) prepareClaudeOAuthToolNamesForRequest(payload []byte, options claudeMCPAliasOptions) ([]byte, map[string]string, error) {
 	if claudeThreadContinuationNeedsAliasState(payload) {
-		aliases, ok := e.claudeOAuthToolAliasStore().load(claudeOAuthToolAliasKeys(payload, ""))
+		state, ok := e.claudeOAuthToolAliasStore().load(claudeOAuthToolAliasKeys(payload, ""))
 		if !ok {
 			return nil, nil, newClaudeThreadNotFoundError()
 		}
-		return payload, aliases, nil
+		return payload, state.aliases, nil
 	}
 	remapped, aliases := prepareClaudeOAuthToolNamesForUpstream(payload, options)
 	return remapped, aliases, nil
@@ -145,17 +162,17 @@ func (e *ClaudeExecutor) prepareClaudeOAuthToolNamesForRequest(payload []byte, o
 
 func (e *ClaudeExecutor) prepareClaudeOAuthToolNamesForRequestDoc(doc *ojson.Doc, options claudeMCPAliasOptions) (map[string]string, error) {
 	if claudeThreadContinuationNeedsAliasStateDoc(doc) {
-		aliases, ok := e.claudeOAuthToolAliasStore().load(claudeOAuthToolAliasKeysDoc(doc, ""))
+		state, ok := e.claudeOAuthToolAliasStore().load(claudeOAuthToolAliasKeysDoc(doc, ""))
 		if !ok {
 			return nil, newClaudeThreadNotFoundError()
 		}
-		return aliases, nil
+		return state.aliases, nil
 	}
 	aliases, _ := prepareClaudeOAuthToolNamesForUpstreamDoc(doc, options)
 	return aliases, nil
 }
 
-func (e *ClaudeExecutor) rememberClaudeOAuthToolAliases(payload []byte, aliases map[string]string, messageID string) {
+func (e *ClaudeExecutor) rememberClaudeOAuthToolAliases(payload []byte, aliases map[string]string, messageID string, fingerprints ...claudeThreadFingerprint) {
 	if ojson.GetBytesNoCopy(payload, "thread.type").String() == "" {
 		return
 	}
@@ -163,7 +180,12 @@ func (e *ClaudeExecutor) rememberClaudeOAuthToolAliases(payload []byte, aliases 
 	if len(keys) == 0 {
 		return
 	}
-	e.claudeOAuthToolAliasStore().save(keys, aliases)
+	var fingerprint *claudeThreadFingerprint
+	if len(fingerprints) > 0 {
+		value := fingerprints[0]
+		fingerprint = &value
+	}
+	e.claudeOAuthToolAliasStore().save(keys, aliases, fingerprint)
 }
 
 const claudeThreadNotFoundErrorMessage = "No thread state was found for the requested previous_message_id. Replay the full conversation with thread create to start a new Thread."
