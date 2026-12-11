@@ -21,7 +21,6 @@ internal/config/lazurio_version_updaters_test.go
 internal/config/sdk_config.go
 internal/pluginhost/host_test.go
 internal/runtime/executor/claude_executor_tool_state.go
-sdk/api/handlers/openai/codex_client_models.go
 sdk/api/handlers/openai/codex_client_models_visible_providers_test.go
 sdk/cliproxy/lazurio_version_updaters.go
 sdk/cliproxy/lazurio_version_updaters_test.go
