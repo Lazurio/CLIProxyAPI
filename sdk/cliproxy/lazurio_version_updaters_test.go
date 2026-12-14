@@ -100,7 +100,7 @@ func TestLazurioVersionUpdatersFollowConfig(t *testing.T) {
 	// Stopping ends further calls only. The fetched xAI version stays until the
 	// process restarts; the fetched Antigravity version stays until its six-hour
 	// cache expires, then the built-in fallback applies. Both fetched values
-	// differ from the built-in fallbacks (2.39.0, 1.0.46).
+	// differ from the built-in fallbacks (2.40.0, 1.0.46).
 	if got := misc.AntigravityLatestVersion(); got != "2.99.0" {
 		t.Fatalf("after stop: AntigravityLatestVersion() = %q, want the fetched %q", got, "2.99.0")
 	}
