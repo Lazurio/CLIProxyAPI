@@ -22,7 +22,6 @@ internal/client/codex/models/models.go
 internal/config/client_optimize_test.go
 internal/config/sdk_config.go
 internal/pluginhost/host_test.go
-internal/runtime/executor/antigravity_failover_e2e_test.go
 internal/runtime/executor/claude_executor.go
 internal/runtime/executor/claude_executor_execute.go
 internal/runtime/executor/claude_executor_stream.go
